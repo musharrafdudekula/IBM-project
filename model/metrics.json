@@ -1,19 +1,68 @@
 {
-  "rows": 11055,
-  "features": 20,
-  "evaluation": "5-fold cross-validation, identical rows kept together",
-  "accuracy": 0.922,
-  "phishing_precision": 0.933,
-  "phishing_recall": 0.888,
-  "phishing_f1": 0.91,
-  "confusion_matrix_phishing_legitimate": [
-    [
-      4348,
-      550
-    ],
-    [
-      312,
-      5845
-    ]
-  ]
+  "collected": [
+    "2026-12-31"
+  ],
+  "tests": {
+    "First version: 20 checks, old dataset": {
+      "phishing_pages": 703,
+      "legitimate_pages": 1000,
+      "missed_phishing": 0.785,
+      "false_alarms": 0.037,
+      "auc": 0.696
+    },
+    "Same 20 checks, current sites": {
+      "phishing_pages": 703,
+      "legitimate_pages": 1000,
+      "missed_phishing": 0.468,
+      "false_alarms": 0.133,
+      "auc": 0.743
+    },
+    "All signals, current sites": {
+      "phishing_pages": 703,
+      "legitimate_pages": 1000,
+      "missed_phishing": 0.182,
+      "false_alarms": 0.114,
+      "auc": 0.932
+    },
+    "All signals, tested on phishing reported from 2026-12-16": {
+      "phishing_pages": 114,
+      "legitimate_pages": 291,
+      "missed_phishing": 0.561,
+      "false_alarms": 0.093,
+      "auc": 0.836
+    },
+    "All signals, HTTPS pages only": {
+      "phishing_pages": 389,
+      "legitimate_pages": 919,
+      "missed_phishing": 0.296,
+      "false_alarms": 0.1,
+      "auc": 0.902
+    }
+  },
+  "groups": {
+    "Phishing, older": {
+      "pages": 385,
+      "wrong": 0.182
+    },
+    "Phishing, recent": {
+      "pages": 318,
+      "wrong": 0.182
+    },
+    "Legitimate, popular": {
+      "pages": 400,
+      "wrong": 0.058
+    },
+    "Legitimate, project": {
+      "pages": 300,
+      "wrong": 0.163
+    },
+    "Legitimate, smaller": {
+      "pages": 300,
+      "wrong": 0.14
+    },
+    "Legitimate, on free hosting": {
+      "pages": 46,
+      "wrong": 0.196
+    }
+  }
 }
