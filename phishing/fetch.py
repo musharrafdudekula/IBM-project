@@ -1,6 +1,7 @@
 """Download a page safely so its features can be measured."""
 import ipaddress
 import socket
+import time
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlparse
 
@@ -9,6 +10,7 @@ import requests
 MAX_BYTES = 2_000_000
 MAX_REDIRECTS = 5
 TIMEOUT = (5, 10)
+MAX_SECONDS = 25
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; WebPhishingDetection/2.0)"}
 
 
@@ -64,6 +66,7 @@ def _get(session, url):
 def fetch(raw_url):
     url = current = normalise_url(raw_url)
     certificate_ok = True
+    deadline = time.monotonic() + MAX_SECONDS
     try:
         with requests.Session() as session:
             for redirects in range(MAX_REDIRECTS + 1):
@@ -79,7 +82,7 @@ def fetch(raw_url):
                     body = b""
                     for chunk in response.iter_content(65536):
                         body += chunk
-                        if len(body) >= MAX_BYTES:
+                        if len(body) >= MAX_BYTES or time.monotonic() > deadline:
                             break
                     html = body.decode(response.encoding or "utf-8", errors="replace")
                     return Page(url, current, html, redirects, certificate_ok)

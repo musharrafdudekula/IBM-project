@@ -76,7 +76,8 @@ def test_redirect_to_private_address_is_refused(monkeypatch):
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(web, "domain_age", lambda _: 4000)
     return web.app.test_client()
 
 
@@ -84,9 +85,13 @@ def test_home_page(client):
     assert client.get("/").status_code == 200
 
 
+ORDINARY = "<title>Garden club</title><meta name='description' content='Our club'>" + SAFE + "".join(
+    f'<p>News from the garden club, part {i}.</p><a href="/news/{i}">Read more</a>' for i in range(60))
+
+
 @pytest.mark.parametrize("sample,text", [
-    (page(), "No strong signs of phishing"),
-    (page("http://192.0.2.1/https://realbank.com/", FAKE), "Likely phishing"),
+    (page(html=ORDINARY), "No strong signs of phishing"),
+    (page("http://paypa1-login.example.top/", FAKE.replace("<head>", "<head><title>PayPal: Log in</title>")), "misspelling of paypal"),
 ])
 def test_verdicts(client, monkeypatch, sample, text):
     monkeypatch.setattr(web, "fetch", lambda _: sample)

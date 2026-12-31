@@ -1,19 +1,75 @@
 {
-  "rows": 11055,
-  "features": 20,
-  "evaluation": "5-fold cross-validation, identical rows kept together",
-  "accuracy": 0.922,
-  "phishing_precision": 0.933,
-  "phishing_recall": 0.888,
-  "phishing_f1": 0.91,
-  "confusion_matrix_phishing_legitimate": [
-    [
-      4348,
-      550
-    ],
-    [
-      312,
-      5845
-    ]
-  ]
+  "collected": [
+    "2026-12-31"
+  ],
+  "tests": {
+    "First version: 20 checks, old dataset": {
+      "phishing_pages": 579,
+      "legitimate_pages": 999,
+      "missed_phishing": 0.772,
+      "false_alarms": 0.037,
+      "auc": 0.667
+    },
+    "Same 20 checks, current sites": {
+      "phishing_pages": 579,
+      "legitimate_pages": 999,
+      "missed_phishing": 0.504,
+      "false_alarms": 0.166,
+      "auc": 0.71
+    },
+    "All signals, current sites": {
+      "phishing_pages": 579,
+      "legitimate_pages": 999,
+      "missed_phishing": 0.223,
+      "false_alarms": 0.116,
+      "auc": 0.921
+    },
+    "First version, phishing reported from 2026-12-16": {
+      "phishing_pages": 112,
+      "legitimate_pages": 291,
+      "missed_phishing": 0.938,
+      "false_alarms": 0.052,
+      "auc": 0.527
+    },
+    "All signals, phishing reported from 2026-12-16, trained on earlier reports": {
+      "phishing_pages": 112,
+      "legitimate_pages": 291,
+      "missed_phishing": 0.571,
+      "false_alarms": 0.11,
+      "auc": 0.833
+    },
+    "All signals, HTTPS pages only": {
+      "phishing_pages": 372,
+      "legitimate_pages": 919,
+      "missed_phishing": 0.312,
+      "false_alarms": 0.102,
+      "auc": 0.899
+    }
+  },
+  "groups": {
+    "Phishing, older": {
+      "pages": 340,
+      "wrong": 0.218
+    },
+    "Phishing, recent": {
+      "pages": 239,
+      "wrong": 0.23
+    },
+    "Legitimate, popular": {
+      "pages": 399,
+      "wrong": 0.058
+    },
+    "Legitimate, project": {
+      "pages": 300,
+      "wrong": 0.163
+    },
+    "Legitimate, smaller": {
+      "pages": 300,
+      "wrong": 0.147
+    },
+    "Legitimate, on free hosting": {
+      "pages": 46,
+      "wrong": 0.13
+    }
+  }
 }

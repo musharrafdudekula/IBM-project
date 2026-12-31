@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/musharrafdudekula/IBM-project/actions/workflows/tests.yml/badge.svg)](https://github.com/musharrafdudekula/IBM-project/actions/workflows/tests.yml)
 
-A web app that checks a link for signs of phishing. It downloads the page, measures 20 features of the address and content, and uses a machine learning model to estimate the risk. It also lists the reasons behind the result.
+A web app that checks a link for signs of phishing. It downloads the page, measures 45 signals from its address, content and domain age, and uses a machine learning model to estimate the risk. It also lists the reasons behind the result.
 
 This was our final year college project, guided by IBM.
 
@@ -22,38 +22,55 @@ Open <http://127.0.0.1:5000> and paste a link. The first start takes a few secon
 ## How it works
 
 1. **Fetch:** `phishing/fetch.py` downloads the page. It refuses private and local addresses and limits time, size and redirects.
-2. **Measure:** `phishing/features.py` turns the page into 20 features, such as HTTPS, link shorteners, extra subdomains, empty links and forms that send data elsewhere.
+2. **Measure:** `phishing/features.py` runs 20 checks from the original project, such as HTTPS, link shorteners and empty links. `phishing/signals.py` adds 25 more, such as misspelled brand names, brand names on the wrong site, password fields and domain age.
 3. **Predict:** a gradient boosting model estimates the phishing risk. If the page can't be loaded, the app says so and gives no verdict.
 
 ## Results
 
-The model in the app was tested with 5-fold cross-validation on 11,055 websites:
+The first version scored 92% on its 2015-era dataset. On current websites it missed most phishing, so we collected new data and rebuilt the model. These tests use 579 phishing pages and 999 legitimate pages measured on 31 December 2026, always on sites the model had not seen:
 
-| Accuracy | Phishing precision | Phishing recall | Phishing F1 |
-| --- | --- | --- | --- |
-| 92.2% | 93.3% | 88.8% | 91.0% |
+| Test | Missed phishing | False alarms |
+| --- | --- | --- |
+| First version | 77.2% | 3.7% |
+| **Current version** | **22.3%** | **11.6%** |
 
-About half of the dataset's rows are exact duplicates, so identical rows are kept in the same fold. The [notebook](notebooks/Phishing_URL_Detection.ipynb) compares ten models on all 30 dataset features with a random 80/20 split, where the best reach about 97%. That score is higher partly because the random split puts duplicates in both sets.
+The harder test trains only on earlier reports and tests on 112 phishing pages reported from 16 December 2026:
 
-The app uses 20 of the 30 features. The others depend on services that have closed or on data that can't be measured reliably for a live page, or gave misleading results.
+| Test | Missed phishing | False alarms |
+| --- | --- | --- |
+| First version | 93.8% | 5.2% |
+| **Current version** | **57.1%** | **11.0%** |
 
-Retrain the model with `python train.py`.
+New phishing often looks different from older phishing, so the model needs fresh data regularly. False alarms are also uneven: 5.8% on popular sites, but about 15% on small ones. All results are in [model/metrics.json](model/metrics.json).
+
+## Update the data
+
+Run **Collect live data** from the repository's Actions tab, or run these commands:
+
+```bash
+python collect.py --per-class 1000
+python evaluate.py
+```
+
+Collecting opens phishing pages. They are only downloaded as text and nothing on them runs, but GitHub Actions is still the better place for it than your own computer. The saved data holds measurements and hashes, not links.
 
 ## Limitations
 
-- The dataset is old, and phishing has changed since. For example, many phishing sites now use valid HTTPS certificates.
-- The scores come from the dataset, not from a test on current phishing sites.
-- Pages that build their content with JavaScript are only partly visible to the app.
-- Treat the result as an estimate, not proof that a site is safe.
+- The app still misses many new phishing pages, and it flags some legitimate small sites. Treat the result as an estimate, not proof.
+- Phishing pages come from a public list that may contain mistakes, and most listed pages are already offline.
+- Some pages show automated visitors something different, and pages built with JavaScript are only partly visible to the app.
+- The domain age is unknown for free hosting and for some country domains.
 
 ## Project structure
 
 ```text
 app.py              Flask web app
-train.py            Trains and evaluates the model
-phishing/           Page download and feature extraction
-model/              Model metrics (the trained model is saved here)
-data/               Dataset
+train.py            Trains the model
+collect.py          Measures current phishing and legitimate sites
+evaluate.py         Tests the model on those sites
+phishing/           Page download, checks and signals
+model/              Test results (the trained model is saved here)
+data/               Live data and the original dataset
 notebooks/          Data exploration and model comparison
 tests/              Automated tests
 IBM-Project-8643-1658926409/
@@ -71,6 +88,8 @@ Run the tests with `pip install pytest` and `python -m pytest`. To run the noteb
 
 IBM project ID: IBM-Project-8643-1658926409. Team ID: PNT2022TMID16393.
 
-## Dataset
+## Data sources
 
-[Phishing website detector](https://www.kaggle.com/eswarchandt/phishing-website-detector) on Kaggle.
+- [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT licence) for phishing links
+- [Tranco](https://tranco-list.eu/) for popular and smaller legitimate sites, and GitHub search for project sites
+- [Phishing website detector](https://www.kaggle.com/eswarchandt/phishing-website-detector) on Kaggle, the original dataset used by the notebook and the first version

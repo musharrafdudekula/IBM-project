@@ -36,7 +36,7 @@
       <h3>What stood out</h3>
       <ul>{% for warning in result.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
       {% else %}
-      <p>All {{ result.checks }} checks passed.</p>
+      <p>None of the checks stood out.</p>
       {% endif %}
     </section>
     {% endif %}
