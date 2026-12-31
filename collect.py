@@ -92,7 +92,9 @@ def measure_phishing(url, popular, today):
 
 def measure_legitimate(domain, today):
     rng = random.Random(domain)
-    page = fetch("https://" + domain)
+    # Listed phishing links are a mix of http and https. Always using https here would let the
+    # model tell the classes apart by how they were collected.
+    page = fetch(rng.choice(["http://", "https://"]) + domain)
     if not is_live_page(page):
         return None
     # Phishing links usually point below the home page. Using only home pages here would let

@@ -44,6 +44,14 @@ def test_rows_do_not_contain_links(monkeypatch):
     assert "fake" not in str(row)
 
 
+def test_legitimate_sites_are_opened_over_http_and_https(monkeypatch):
+    opened = []
+    monkeypatch.setattr(collect, "fetch", lambda url: opened.append(url) or page(url))
+    for number in range(20):
+        collect.measure_legitimate(f"site{number}.com", "2027-01-01")
+    assert {url.split(":")[0] for url in opened} == {"http", "https"}
+
+
 def test_run_survives_failures():
     def measure(item):
         if item % 3 == 0:
