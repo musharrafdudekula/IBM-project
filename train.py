@@ -15,6 +15,8 @@ ROOT = Path(__file__).parent
 MODEL = ROOT / "model" / "phishing_model.joblib"
 LIVE = ROOT / "data" / "live"
 NAMES = features.NAMES + signals.NAMES
+SAME_PAGE = ["text_length", "links", "scripts", "input_fields"]
+MAX_COPIES = 3
 DIRECTIONS = dict(zip(NAMES, features.MONOTONIC + signals.MONOTONIC))
 
 
@@ -25,9 +27,12 @@ def load_old():
 
 
 def load_live(folder=LIVE):
-    """Every collection, keeping the first measurement of each address."""
+    """Every collection, keeping the first measurement of each address and few copies of a page."""
     data = pd.concat([pd.read_csv(f) for f in sorted(folder.glob("*.csv"))], ignore_index=True)
-    return data.sort_values("collected", kind="stable").drop_duplicates("url_id").reset_index(drop=True)
+    data = data.sort_values("collected", kind="stable").drop_duplicates("url_id")
+    # Phishing kits are copied to many sites. Too many copies would make the test look too easy.
+    copies = data.groupby(["label", *SAME_PAGE], dropna=False).cumcount()
+    return data[copies < MAX_COPIES].reset_index(drop=True)
 
 
 def build(names=NAMES):

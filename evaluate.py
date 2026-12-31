@@ -36,34 +36,39 @@ def unseen_sites(live, names):
 
 
 def older_to_newer(live):
-    """Train on phishing reported earlier and test on phishing reported later."""
+    """Train on phishing reported earlier and test on phishing reported later.
+
+    Returns the first date in the test, which rows are tested, and their risk.
+    """
     dated = live.loc[(live["label"] == -1) & live["reported"].notna(), "reported"].sort_values()
     if dated.nunique() < 2:
-        return None, None
+        return None, None, None
     cutoff = dated.iloc[int(len(dated) * (1 - NEWEST))]
     if cutoff == dated.iloc[0]:
-        return None, None
+        return None, None, None
     # Legitimate sites have no report date, so a fixed 30% of them are kept for the test.
     held_back = live["site_id"].str[:4].apply(int, base=16) < 65536 * NEWEST
     test = np.where(live["label"] == -1, live["reported"].fillna("") >= cutoff, held_back)
     train = ~test & ~live["site_id"].isin(live.loc[test, "site_id"])
     model = build().fit(live.loc[train, NAMES], live.loc[train, "label"])
-    return cutoff, score(live.loc[test, "label"], model.predict_proba(live.loc[test, NAMES])[:, 0])
+    return cutoff, test, model.predict_proba(live.loc[test, NAMES])[:, 0]
 
 
 def evaluate(live):
     labels = live["label"]
     old_X, old_y = load_old()
     old = build(CHECKS).set_params(class_weight=None, learning_rate=0.1, min_samples_leaf=20, l2_regularization=0)
+    old_risk = old.fit(old_X, old_y).predict_proba(live[CHECKS])[:, 0]
     risk = unseen_sites(live, NAMES)
     tests = {
-        "First version: 20 checks, old dataset": score(labels, old.fit(old_X, old_y).predict_proba(live[CHECKS])[:, 0]),
+        "First version: 20 checks, old dataset": score(labels, old_risk),
         "Same 20 checks, current sites": score(labels, unseen_sites(live, CHECKS)),
         "All signals, current sites": score(labels, risk),
     }
-    cutoff, newer = older_to_newer(live)
-    if newer:
-        tests[f"All signals, tested on phishing reported from {cutoff}"] = newer
+    cutoff, newest, newest_risk = older_to_newer(live)
+    if cutoff:
+        tests[f"First version, phishing reported from {cutoff}"] = score(labels[newest], old_risk[newest])
+        tests[f"All signals, phishing reported from {cutoff}, trained on earlier reports"] = score(labels[newest], newest_risk)
     https = (live["https"] == 1).to_numpy()
     if labels[https].nunique() == 2:
         tests["All signals, HTTPS pages only"] = score(labels[https], risk[https])

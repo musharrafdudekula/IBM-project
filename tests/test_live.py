@@ -7,6 +7,7 @@ import pytest
 
 import collect
 import evaluate
+import train
 from phishing import features, signals
 from phishing.fetch import FetchError, Page
 
@@ -87,12 +88,20 @@ def live_data(dates):
     return data.assign(collected="2027-01-01", label=labels, source="recent", reported=reported, url_id=ids, site_id=ids)
 
 
+def test_copies_of_a_page_are_limited(tmp_path):
+    data = live_data(["2026-08-01"])
+    data["text_length"] = np.where(data["label"] == -1, 28, range(400))
+    data.assign(links=0, scripts=1, input_fields=0).to_csv(tmp_path / "a.csv", index=False)
+    assert train.load_live(tmp_path)["label"].value_counts().to_dict() == {1: 200, -1: train.MAX_COPIES}
+
+
 def test_older_to_newer_needs_two_dates():
-    assert evaluate.older_to_newer(live_data(["2026-08-01"])) == (None, None)
-    cutoff, result = evaluate.older_to_newer(live_data(["2026-08-01", "2026-09-01", "2026-12-01"]))
+    assert evaluate.older_to_newer(live_data(["2026-08-01"])) == (None, None, None)
+    data = live_data(["2026-08-01", "2026-09-01", "2026-12-01"])
+    cutoff, tested, risk = evaluate.older_to_newer(data)
     assert cutoff == "2026-12-01"
-    assert result["phishing_pages"] == 66
-    assert result["missed_phishing"] < 0.5
+    assert (data["label"][tested] == -1).sum() == 66
+    assert len(risk) == tested.sum()
 
 
 def test_score_counts_errors():
