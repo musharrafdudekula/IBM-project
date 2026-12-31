@@ -1,0 +1,19 @@
+{
+  "rows": 11055,
+  "features": 20,
+  "evaluation": "5-fold cross-validation, identical rows kept together",
+  "accuracy": 0.922,
+  "phishing_precision": 0.933,
+  "phishing_recall": 0.888,
+  "phishing_f1": 0.91,
+  "confusion_matrix_phishing_legitimate": [
+    [
+      4348,
+      550
+    ],
+    [
+      312,
+      5845
+    ]
+  ]
+}
