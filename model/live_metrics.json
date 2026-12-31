@@ -1,0 +1,21 @@
+{
+  "collected": [
+    "2026-12-31"
+  ],
+  "results": {
+    "Old dataset model on current sites": {
+      "phishing_pages": 542,
+      "legitimate_pages": 993,
+      "missed_phishing": 0.696,
+      "false_alarms": 0.026,
+      "auc": 0.771
+    },
+    "Trained on current sites, tested on unseen sites": {
+      "phishing_pages": 542,
+      "legitimate_pages": 993,
+      "missed_phishing": 0.367,
+      "false_alarms": 0.026,
+      "auc": 0.844
+    }
+  }
+}
