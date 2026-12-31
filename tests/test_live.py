@@ -3,9 +3,11 @@ import random
 import numpy as np
 import pandas as pd
 
+import pytest
+
 import collect
 import evaluate
-from phishing.features import NAMES
+from phishing import features, signals
 from phishing.fetch import FetchError, Page
 
 BODY = "<html><title>{}</title><body>" + "<p>Welcome to our shop.</p>" * 30 + "{}</body></html>"
@@ -13,6 +15,11 @@ BODY = "<html><title>{}</title><body>" + "<p>Welcome to our shop.</p>" * 30 + "{
 
 def page(url, title="Shop", extra="", final=None):
     return Page(url, final or url, BODY.format(title, extra), 0, True)
+
+
+@pytest.fixture(autouse=True)
+def no_lookups(monkeypatch):
+    monkeypatch.setattr(collect, "domain_age", lambda host, timeout: 900)
 
 
 def test_dead_pages_are_left_out():
@@ -27,29 +34,37 @@ def test_login_links_on_the_same_site_are_preferred():
     assert collect.inner_link(home, random.Random(1)) == "https://a.com/login"
 
 
-def test_choose_phishing_limits_each_site():
-    lines = [f"https://p{i}.vercel.app/x" for i in range(20)] + ["https://google.com/", "bad", "http://[broken/"]
-    assert len(collect.choose_phishing(lines, {"google.com"}, random.Random(1))) == collect.MAX_PER_SITE
+def test_each_site_and_platform_is_limited():
+    items = [(f"https://a.com/{i}",) for i in range(20)] + [(f"https://p{i}.vercel.app/",) for i in range(200)]
+    chosen = collect.limit_per_site(items + [("https://google.com/",), ("http://[broken/",)], {"google.com"}, random.Random(1))
+    assert len(chosen) == collect.MAX_PER_SITE + collect.MAX_PER_PLATFORM
+
+
+def test_report_dates_come_from_the_history():
+    log = ["@@@2026-06-01", "+++ b/links.list", "+https://old.example/x", "@@@2026-08-02", "+new.example", "+https://old.example/x"]
+    assert collect.parse_reports(log, "2026-06-01") == {"https://old.example/x": "", "http://new.example": "2026-08-02"}
 
 
 def test_phishing_that_redirects_to_the_real_site_is_left_out(monkeypatch):
     monkeypatch.setattr(collect, "fetch", lambda url: page(url, final="https://bank.com/"))
-    assert collect.measure_phishing("https://fake.example/", {"bank.com"}, "2027-01-01") is None
+    assert collect.measure_phishing(("https://fake.example/", "recent", ""), {"bank.com"}, "2027-01-01") is None
 
 
 def test_rows_do_not_contain_links(monkeypatch):
     monkeypatch.setattr(collect, "fetch", page)
-    row = collect.measure_phishing("https://fake.example/login", set(), "2027-01-01")
+    row = collect.measure_phishing(("http://fake.example/login", "recent", "2026-12-01"), set(), "2027-01-01")
+    assert row.pop("_http") and row.pop("_inner")
     assert list(row) == collect.FIELDS
     assert "fake" not in str(row)
 
 
-def test_legitimate_sites_are_opened_over_http_and_https(monkeypatch):
+def test_legitimate_sites_copy_the_phishing_link_mix(monkeypatch):
     opened = []
-    monkeypatch.setattr(collect, "fetch", lambda url: opened.append(url) or page(url))
-    for number in range(20):
-        collect.measure_legitimate(f"site{number}.com", "2027-01-01")
+    monkeypatch.setattr(collect, "fetch", lambda url: opened.append(url) or page(url, extra='<a href="/login">l</a>'))
+    for number in range(40):
+        collect.measure_legitimate((f"site{number}.com", "smaller"), 0.5, 0, "2027-01-01")
     assert {url.split(":")[0] for url in opened} == {"http", "https"}
+    assert len(opened) == 40
 
 
 def test_run_survives_failures():
@@ -64,19 +79,20 @@ def test_run_survives_failures():
 
 def live_data(dates):
     rng = np.random.default_rng(0)
-    frames = []
-    for number, date in enumerate(dates):
-        labels = np.repeat([-1, 1], 60)
-        frame = pd.DataFrame({name: np.where(rng.random(120) < 0.8, labels, -labels) for name in NAMES})
-        ids = [f"{number}-{i}" for i in range(120)]
-        frames.append(frame.assign(collected=date, label=labels, url_id=ids, site_id=ids))
-    return pd.concat(frames, ignore_index=True)
+    labels = np.repeat([-1, 1], 200)
+    names = features.NAMES + signals.NAMES
+    data = pd.DataFrame({name: np.where(rng.random(400) < 0.8, labels, -labels) for name in names})
+    ids = [collect.digest(str(i)) for i in range(400)]
+    reported = [dates[i % len(dates)] if i < 200 else None for i in range(400)]
+    return data.assign(collected="2027-01-01", label=labels, source="recent", reported=reported, url_id=ids, site_id=ids)
 
 
-def test_later_test_needs_two_dates():
-    assert len(evaluate.evaluate(live_data(["2027-01-01"]))) == 2
-    results = evaluate.evaluate(live_data(["2027-01-01", "2027-02-01"]))
-    assert results["Trained on earlier sites, tested on later ones"]["phishing_pages"] == 60
+def test_older_to_newer_needs_two_dates():
+    assert evaluate.older_to_newer(live_data(["2026-08-01"])) == (None, None)
+    cutoff, result = evaluate.older_to_newer(live_data(["2026-08-01", "2026-09-01", "2026-12-01"]))
+    assert cutoff == "2026-12-01"
+    assert result["phishing_pages"] == 66
+    assert result["missed_phishing"] < 0.5
 
 
 def test_score_counts_errors():

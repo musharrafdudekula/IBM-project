@@ -18,11 +18,28 @@ SHORTENERS = {
     "tr.im", "twurl.nl", "u.to", "v.gd", "wp.me", "x.co", "yourls.org",
 }
 SECOND_LEVEL = {"ac", "co", "com", "edu", "gov", "net", "org"}
+# Services where anyone can publish a site, so each name below them belongs to someone else.
+HOSTING = {
+    "000webhostapp.com", "appspot.com", "azurewebsites.net", "blogspot.com", "carrd.co", "cloudfront.net", "duckdns.org",
+    "firebaseapp.com", "fly.dev", "framer.ai", "framer.app", "framer.website", "framer.wiki", "github.io", "gitlab.io",
+    "glitch.me", "godaddysites.com", "herokuapp.com", "infinityfreeapp.com", "lovable.app", "myshopify.com", "netlify.app",
+    "ngrok-free.app", "notion.site", "onrender.com", "pages.dev", "r2.dev", "railway.app", "readthedocs.io", "replit.app",
+    "square.site", "surge.sh", "vercel.app", "web.app", "webflow.io", "weebly.com", "weeblysite.com", "wixsite.com",
+    "wixstudio.com", "wordpress.com", "workers.dev",
+}
+
+
+def hosting_platform(host):
+    """vercel.app for shop.vercel.app, or None for a site with its own domain."""
+    host = (host or "").lower().strip(".")
+    return next((p for p in HOSTING if host.endswith("." + p) and host != "www." + p), None)
 
 
 def base_domain(host):
     """example.co.uk for shop.example.co.uk. An approximation of the public suffix list."""
     labels = (host or "").lower().strip(".").split(".")
+    if platform := hosting_platform(host):
+        return ".".join(labels[-platform.count(".") - 2:])
     size = 3 if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in SECOND_LEVEL else 2
     return ".".join(labels[-size:])
 

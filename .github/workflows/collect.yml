@@ -8,7 +8,7 @@ on:
         default: "1000"
   push:
     branches: [new-data]
-    paths: [collect.py, .github/workflows/collect.yml]
+    paths: [collect.py, phishing/signals.py, .github/workflows/collect.yml]
 permissions:
   contents: write
 concurrency: collect
@@ -26,12 +26,13 @@ jobs:
       - run: python collect.py --per-class "$PER_CLASS"
         env:
           PER_CLASS: ${{ inputs.per_class || '1000' }}
+          GITHUB_TOKEN: ${{ github.token }}
       - run: python evaluate.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Save the results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/live model/live_metrics.json
+          git add data/live model/metrics.json
           git commit -m "Add live data and test results"
           git pull --rebase
           git push

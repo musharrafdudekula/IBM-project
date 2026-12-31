@@ -1,10 +1,13 @@
 """Web Phishing Detection: Flask app. Run with `python app.py`."""
+from urllib.parse import urlparse
+
 import pandas as pd
 from flask import Flask, render_template, request
 
-from phishing.features import NAMES, extract, warnings_for
+from phishing import features, signals
+from phishing.age import domain_age
 from phishing.fetch import FetchError, fetch
-from train import load_model
+from train import NAMES, load_model
 
 app = Flask(__name__)
 model = load_model()
@@ -13,8 +16,10 @@ PHISHING = list(model.classes_).index(-1)
 
 def check(url):
     page = fetch(url)
-    values = extract(page)
-    risk = float(model.predict_proba(pd.DataFrame([values])[NAMES])[0, PHISHING])
+    checks = features.extract(page)
+    extra = signals.signals(page, domain_age(urlparse(page.final_url).hostname))
+    row = pd.DataFrame([{**checks, **extra}])[NAMES].astype(float)
+    risk = float(model.predict_proba(row)[0, PHISHING])
     if risk >= 0.5:
         level, title = "danger", "Likely phishing"
     elif risk >= 0.2:
@@ -22,7 +27,7 @@ def check(url):
     else:
         level, title = "ok", "No strong signs of phishing"
     return {"url": page.final_url, "risk": round(risk * 100), "level": level, "title": title,
-            "warnings": warnings_for(values), "checks": len(NAMES)}
+            "warnings": signals.warnings_for(extra, page) + features.warnings_for(checks)}
 
 
 @app.route("/", methods=["GET", "POST"])
