@@ -1,0 +1,7 @@
+-r requirements.txt
+catboost
+jupyter
+matplotlib
+pytest
+seaborn
+xgboost

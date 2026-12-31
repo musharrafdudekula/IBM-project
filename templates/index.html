@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Check a web address for signs of phishing.">
+  <title>Web Phishing Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main>
+    <h1>Web Phishing Detection</h1>
+    <p class="intro">Paste a link to check its address and page for signs of phishing.</p>
+
+    <form method="post" action="{{ url_for('index') }}">
+      <label for="url">Web address</label>
+      <div class="row">
+        <input id="url" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="https://example.com" value="{{ url }}" required>
+        <button type="submit">Check link</button>
+      </div>
+    </form>
+
+    {% if error %}
+    <section class="result caution" role="alert">
+      <h2>Could not check this link</h2>
+      <p>{{ error }}</p>
+    </section>
+    {% elif result %}
+    <section class="result {{ result.level }}" role="status">
+      <h2>{{ result.title }}</h2>
+      <p class="address">{{ result.url }}</p>
+      <p>Estimated phishing risk: <strong>{{ result.risk }}%</strong></p>
+      <div class="meter" aria-hidden="true"><span style="width: {{ result.risk }}%"></span></div>
+      {% if result.warnings %}
+      <h3>What stood out</h3>
+      <ul>{% for warning in result.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+      {% else %}
+      <p>All {{ result.checks }} checks passed.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <footer>Student project (PNT2022TMID16393). The result is an estimate, so don't rely on it alone
+      before entering passwords or card details.</footer>
+  </main>
+</body>
+</html>
